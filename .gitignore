@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.qa/
+.chrome-test/
+output/
+desktop-empty.png
+*.log
+*.tsbuildinfo
+vite.config.d.ts
+
+# Local-only automation and personal-data tooling
+scripts/analyze-name-font.py
+scripts/build-clean-invitation-base.py
+scripts/generate-invitation-batches.mjs
+scripts/inspect-invitation-names.mjs
