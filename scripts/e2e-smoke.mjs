@@ -227,6 +227,23 @@ assert(
 );
 await autoFitCheckbox.check();
 await page.getByRole("tab", { name: /邀请名单/ }).click();
+await page.locator(".names-entry textarea").fill("李四\n雪鸢yukitobi");
+await page.locator(".recipient-chip").first().click();
+await page.getByRole("tab", { name: "姓名样式" }).click();
+const shortNameFontSize = await page
+  .locator(".name-overlay")
+  .evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
+await page.getByRole("tab", { name: /邀请名单/ }).click();
+await page.locator(".recipient-chip").last().click();
+await page.getByRole("tab", { name: "姓名样式" }).click();
+const mixedLongNameFontSize = await page
+  .locator(".name-overlay")
+  .evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
+assert(
+  mixedLongNameFontSize < shortNameFontSize * 0.92,
+  "中英混合长姓名会自动调低整体字号",
+);
+await page.getByRole("tab", { name: /邀请名单/ }).click();
 await page.locator(".names-entry textarea").fill("张三\n李四\n欧阳娜娜");
 
 await page.locator(".recipient-chip").nth(1).click();

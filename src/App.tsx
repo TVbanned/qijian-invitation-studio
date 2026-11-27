@@ -633,6 +633,15 @@ function buildNameTextShadow(style: NameStyle): string {
   return shadows.length ? shadows.join(", ") : "none";
 }
 
+function getAutoFitLengthScale(name: string): number {
+  const characterCount = Array.from(name.replace(/\s+/g, "")).length;
+  if (characterCount <= 4) return 1;
+  if (characterCount <= 8) {
+    return 1 - (characterCount - 4) * 0.025;
+  }
+  return Math.max(0.7, 0.9 - (characterCount - 8) * 0.035);
+}
+
 async function renderInvitation(
   image: InvitationImage,
   name: string,
@@ -651,10 +660,11 @@ async function renderInvitation(
 
   context.drawImage(source, 0, 0, canvas.width, canvas.height);
 
-  let fontSize = (canvas.width * style.size) / 100;
+  const autoFitScale = style.autoFit ? getAutoFitLengthScale(name) : 1;
+  let fontSize = (canvas.width * style.size * autoFitScale) / 100;
   const letterSpacing = (fontSize * style.letterSpacing) / 100;
   context.font = `700 ${fontSize}px ${fontFamily}`;
-  const maxWidth = canvas.width * 0.86;
+  const maxWidth = canvas.width * 0.82;
   const measuredWidth = measureSpacedText(context, name, letterSpacing);
 
   if (style.autoFit && measuredWidth > maxWidth) {
@@ -2570,14 +2580,16 @@ function InvitationStage({
     const context = canvas.getContext("2d");
     if (!context) return style.size;
 
-    const fontPx = (image.width * style.size) / 100;
+    const autoFitScale = style.autoFit ? getAutoFitLengthScale(name) : 1;
+    const baseSize = style.size * autoFitScale;
+    const fontPx = (image.width * baseSize) / 100;
     const spacing = (fontPx * style.letterSpacing) / 100;
     context.font = `700 ${fontPx}px ${fontFamily}`;
     const textWidth = measureSpacedText(context, name, spacing);
-    const maxWidth = image.width * 0.86;
+    const maxWidth = image.width * 0.82;
     return style.autoFit && textWidth > maxWidth
-      ? (style.size * maxWidth) / textWidth
-      : style.size;
+      ? (baseSize * maxWidth) / textWidth
+      : baseSize;
   }, [fontFamily, fontVersion, image.width, name, style]);
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
