@@ -203,6 +203,31 @@ assert(
   (await page.locator(".recipient-chip").count()) === 3,
   "直接输入姓名并生成三条预览记录",
 );
+const longTestName =
+  "这是一个用于测试自动适配字数功能所以特别特别长的邀请函嘉宾姓名";
+await page
+  .locator(".names-entry textarea")
+  .fill(`张三\n李四\n欧阳娜娜\n${longTestName}`);
+await page.locator(".recipient-chip").last().click();
+await page.getByRole("tab", { name: "姓名样式" }).click();
+const autoFitCheckbox = page.getByRole("checkbox", {
+  name: /自动适配字数/,
+});
+assert(await autoFitCheckbox.isChecked(), "自动适配字数默认开启");
+const fittedFontSize = await page
+  .locator(".name-overlay")
+  .evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
+await autoFitCheckbox.uncheck();
+const fixedFontSize = await page
+  .locator(".name-overlay")
+  .evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
+assert(
+  fixedFontSize > fittedFontSize * 1.2,
+  "姓名过长时自动缩小，关闭后恢复设定字号",
+);
+await autoFitCheckbox.check();
+await page.getByRole("tab", { name: /邀请名单/ }).click();
+await page.locator(".names-entry textarea").fill("张三\n李四\n欧阳娜娜");
 
 await page.locator(".recipient-chip").nth(1).click();
 await page

@@ -56,6 +56,7 @@ type NameStyle = {
   glowStrength: number;
   glowColor: string;
   shadow: boolean;
+  autoFit: boolean;
 };
 
 type Toast = {
@@ -144,6 +145,7 @@ const DEFAULT_STYLE: NameStyle = {
   glowStrength: 38,
   glowColor: "#d8b873",
   shadow: true,
+  autoFit: true,
 };
 
 const FONT_STACK =
@@ -655,7 +657,7 @@ async function renderInvitation(
   const maxWidth = canvas.width * 0.86;
   const measuredWidth = measureSpacedText(context, name, letterSpacing);
 
-  if (measuredWidth > maxWidth) {
+  if (style.autoFit && measuredWidth > maxWidth) {
     const ratio = maxWidth / measuredWidth;
     fontSize *= ratio;
   }
@@ -2573,7 +2575,7 @@ function InvitationStage({
     context.font = `700 ${fontPx}px ${fontFamily}`;
     const textWidth = measureSpacedText(context, name, spacing);
     const maxWidth = image.width * 0.86;
-    return textWidth > maxWidth
+    return style.autoFit && textWidth > maxWidth
       ? (style.size * maxWidth) / textWidth
       : style.size;
   }, [fontFamily, fontVersion, image.width, name, style]);
@@ -3016,6 +3018,21 @@ function StylePanel({
             onChange={(event) => onChange("size", Number(event.target.value))}
           />
           <span className="range-max">大</span>
+        </label>
+        <label className="auto-fit-option">
+          <input
+            type="checkbox"
+            checked={style.autoFit}
+            onChange={(event) => onChange("autoFit", event.target.checked)}
+          />
+          <span>
+            <strong>自动适配字数</strong>
+            <small>
+              {style.autoFit
+                ? "当前字号作为上限，姓名过长时自动缩小"
+                : "固定使用当前字号，不随字数缩小"}
+            </small>
+          </span>
         </label>
       </section>
 
