@@ -677,6 +677,26 @@ assert(
   (await mobile.locator(".project-library-button").textContent())?.includes("2"),
   "载入新底图会创建新的独立项目",
 );
+await mobile
+  .getByLabel("导入项目配置文件")
+  .setInputFiles(completeProjectPath);
+await mobile
+  .getByText("配置已导入：1 个模式、2 条导出记录")
+  .waitFor();
+assert(
+  (await mobile.locator(".project-current strong").textContent()) ===
+    "移动端项目" &&
+    (await mobile.locator(".mode-preset").count()) === 1 &&
+    (await mobile.getByLabel("邀约文案模板").inputValue()) ===
+      "【人名】   您好，欢迎参加本次活动。",
+  "新项目可导入配置且保留项目名称、底图与名单",
+);
+await mobile.getByRole("tab", { name: /导出记录/ }).click();
+assert(
+  (await mobile.locator(".record-row").count()) === 2,
+  "新项目导入后恢复历史导出记录",
+);
+await mobile.getByRole("tab", { name: "姓名样式" }).click();
 await mobile.screenshot({ path: path.join(qaDir, "mobile-editor.png"), fullPage: true });
 const mobileOverflow = await mobile.evaluate(
   () => document.documentElement.scrollWidth - window.innerWidth,

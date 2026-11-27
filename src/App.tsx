@@ -854,6 +854,7 @@ function App() {
   const imageInputRef = useRef<HTMLInputElement>(null);
   const excelInputRef = useRef<HTMLInputElement>(null);
   const fontInputRef = useRef<HTMLInputElement>(null);
+  const projectConfigInputRef = useRef<HTMLInputElement>(null);
   const stageCardRef = useRef<HTMLDivElement>(null);
   const previousObjectUrl = useRef<string | null>(null);
   const loadedFontFace = useRef<FontFace | null>(null);
@@ -1052,7 +1053,18 @@ function App() {
   };
 
   const persistCurrentProject = async (
-    overrides: Partial<Pick<SavedProject, "exportRecords">> = {},
+    overrides: Partial<
+      Pick<
+        SavedProject,
+        | "style"
+        | "zoom"
+        | "fixedMode"
+        | "copyTemplate"
+        | "positionLocked"
+        | "modePresets"
+        | "exportRecords"
+      >
+    > = {},
   ) => {
     const baseProject = buildProjectSnapshot();
     const project = baseProject ? { ...baseProject, ...overrides } : null;
@@ -1736,6 +1748,104 @@ function App() {
     );
   };
 
+  const handleProjectConfigImport = async (
+    event: ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!activeProjectId) {
+      showToast("请先新建并打开一个项目，再导入配置", "error");
+      return;
+    }
+
+    try {
+      const parsed = JSON.parse(await file.text()) as Record<string, unknown>;
+      const importedCopy =
+        typeof parsed.copyTemplate === "string"
+          ? parsed.copyTemplate
+          : copyTemplate;
+      let nextStyle = style;
+      let nextZoom = zoom;
+      let nextPositionLocked = positionLocked;
+      let nextFixedMode = fixedMode;
+      let nextModes: ModePreset[];
+      let nextRecords: ExportRecord[];
+
+      if (parsed.kind === "project-config") {
+        const currentTextStyle =
+          parsed.currentTextStyle &&
+          typeof parsed.currentTextStyle === "object"
+            ? (parsed.currentTextStyle as Partial<
+                NameStyle & { zoom: number; positionLocked: boolean }
+              >)
+            : null;
+        if (currentTextStyle) {
+          const {
+            zoom: importedZoom,
+            positionLocked: importedPositionLocked,
+            ...importedStyle
+          } = currentTextStyle;
+          nextStyle = { ...DEFAULT_STYLE, ...importedStyle };
+          if (typeof importedZoom === "number") {
+            nextZoom = clampZoom(importedZoom);
+          }
+          if (typeof importedPositionLocked === "boolean") {
+            nextPositionLocked = importedPositionLocked;
+          }
+        }
+        nextFixedMode = Boolean(parsed.fixedMode);
+        nextModes = parseStoredModes(
+          JSON.stringify(parsed.modeArchive ?? []),
+          importedCopy,
+        );
+        nextRecords = parseExportRecords(
+          JSON.stringify(parsed.exportRecords ?? []),
+        );
+      } else if (parsed.kind === "mode-archive") {
+        nextModes = parseStoredModes(
+          JSON.stringify(parsed.modes ?? []),
+          importedCopy,
+        );
+        nextRecords = exportRecords;
+      } else {
+        throw new Error("无法识别的配置文件");
+      }
+
+      setStyle(nextStyle);
+      setZoom(nextZoom);
+      setPositionLocked(nextPositionLocked);
+      setFixedMode(nextFixedMode);
+      updateCopyTemplate(importedCopy);
+      setModePresets(nextModes);
+      setExportRecords(nextRecords);
+      setModeName("");
+      setRecordPreviewName(null);
+      setSelectedRecordId(null);
+      setSidebarTab("style");
+      await persistCurrentProject({
+        style: nextStyle,
+        zoom: nextZoom,
+        positionLocked: nextPositionLocked,
+        fixedMode: nextFixedMode,
+        copyTemplate: importedCopy,
+        modePresets: nextModes,
+        exportRecords: nextRecords,
+      });
+      showToast(
+        `配置已导入：${nextModes.length} 个模式、${nextRecords.length} 条导出记录`,
+        "success",
+      );
+    } catch (error) {
+      showToast(
+        error instanceof Error
+          ? `导入失败：${error.message}`
+          : "配置文件读取失败",
+        "error",
+      );
+    }
+  };
+
   const loadModePreset = (preset: ModePreset) => {
     setStyle({ ...DEFAULT_STYLE, ...preset.style });
     setZoom(clampZoom(preset.zoom));
@@ -2049,6 +2159,9 @@ function App() {
                 onModeNameChange={setModeName}
                 onSaveMode={saveModePreset}
                 onDownloadProjectConfig={downloadProjectConfig}
+                onImportProjectConfig={() =>
+                  projectConfigInputRef.current?.click()
+                }
                 onLoadMode={loadModePreset}
                 onDeleteMode={deleteModePreset}
               />
@@ -2194,6 +2307,14 @@ function App() {
         accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2"
         hidden
         onChange={handleFontImport}
+      />
+      <input
+        ref={projectConfigInputRef}
+        type="file"
+        accept=".json,application/json"
+        aria-label="导入项目配置文件"
+        hidden
+        onChange={handleProjectConfigImport}
       />
 
       {projectLibraryOpen && (
@@ -2601,6 +2722,7 @@ function StylePanel({
   onModeNameChange,
   onSaveMode,
   onDownloadProjectConfig,
+  onImportProjectConfig,
   onLoadMode,
   onDeleteMode,
 }: {
@@ -2619,6 +2741,7 @@ function StylePanel({
   onModeNameChange: (value: string) => void;
   onSaveMode: () => void;
   onDownloadProjectConfig: () => void;
+  onImportProjectConfig: () => void;
   onLoadMode: (preset: ModePreset) => void;
   onDeleteMode: (preset: ModePreset) => void;
 }) {
@@ -2752,14 +2875,25 @@ function StylePanel({
           </p>
         )}
         <div className="mode-archive-export">
-          <span>文字样式、文案、模式与导出记录汇总为一个文件</span>
-          <button
-            type="button"
-            onClick={onDownloadProjectConfig}
-          >
-            <ArrowDownToLine size={13} />
-            保存项目到本地
-          </button>
+          <span>项目配置会覆盖当前样式、文案、模式和记录，底图与名单保留</span>
+          <div className="mode-archive-export-actions">
+            <button
+              type="button"
+              aria-label="导入项目配置"
+              onClick={onImportProjectConfig}
+            >
+              <FolderOpen size={13} />
+              导入配置
+            </button>
+            <button
+              type="button"
+              aria-label="保存项目到本地"
+              onClick={onDownloadProjectConfig}
+            >
+              <ArrowDownToLine size={13} />
+              保存项目
+            </button>
+          </div>
         </div>
       </section>
 
