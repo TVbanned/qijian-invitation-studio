@@ -636,10 +636,7 @@ function buildNameTextShadow(style: NameStyle): string {
 function getAutoFitLengthScale(name: string): number {
   const characterCount = Array.from(name.replace(/\s+/g, "")).length;
   if (characterCount <= 4) return 1;
-  if (characterCount <= 8) {
-    return 1 - (characterCount - 4) * 0.025;
-  }
-  return Math.max(0.7, 0.9 - (characterCount - 8) * 0.035);
+  return Math.max(0.64, 1 - (characterCount - 4) * 0.07);
 }
 
 async function renderInvitation(
@@ -664,7 +661,7 @@ async function renderInvitation(
   let fontSize = (canvas.width * style.size * autoFitScale) / 100;
   const letterSpacing = (fontSize * style.letterSpacing) / 100;
   context.font = `700 ${fontSize}px ${fontFamily}`;
-  const maxWidth = canvas.width * 0.82;
+  const maxWidth = canvas.width * 0.78;
   const measuredWidth = measureSpacedText(context, name, letterSpacing);
 
   if (style.autoFit && measuredWidth > maxWidth) {
@@ -2586,7 +2583,7 @@ function InvitationStage({
     const spacing = (fontPx * style.letterSpacing) / 100;
     context.font = `700 ${fontPx}px ${fontFamily}`;
     const textWidth = measureSpacedText(context, name, spacing);
-    const maxWidth = image.width * 0.82;
+    const maxWidth = image.width * 0.78;
     return style.autoFit && textWidth > maxWidth
       ? (baseSize * maxWidth) / textWidth
       : baseSize;
